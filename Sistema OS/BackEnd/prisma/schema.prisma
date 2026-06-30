@@ -1,0 +1,386 @@
+// =====================================================
+// PRISMA SCHEMA - OS-TI PREFEITURA MUNICIPAL
+// =====================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── ROLES ──────────────────────────────────────────
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+// ─── PERMISSIONS ────────────────────────────────────
+model Permission {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?  @db.Text
+  module      String
+  action      String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+// ─── ROLE PERMISSIONS (N:N) ─────────────────────────
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ─── DEPARTAMENTOS ──────────────────────────────────
+model Departamento {
+  id          String   @id @default(uuid())
+  nome        String
+  sigla       String?  @unique
+  descricao   String?  @db.Text
+  responsavel String?
+  telefone    String?
+  email       String?
+  isActive    Boolean  @default(true) @map("is_active")
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  users        User[]
+  chamados     Chamado[]
+  equipamentos Equipamento[]
+
+  @@map("departamentos")
+}
+
+// ─── USERS ──────────────────────────────────────────
+model User {
+  id              String    @id @default(uuid())
+  nome            String
+  email           String    @unique
+  senha           String
+  telefone        String?
+  cargo           String?
+  matricula       String?   @unique
+  avatar          String?
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerified   Boolean   @default(false) @map("email_verified")
+  lastLoginAt     DateTime? @map("last_login_at")
+  deletedAt       DateTime? @map("deleted_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  roleId          String    @map("role_id")
+  departamentoId  String?   @map("departamento_id")
+
+  role            Role         @relation(fields: [roleId], references: [id])
+  departamento    Departamento? @relation(fields: [departamentoId], references: [id])
+
+  refreshTokens   RefreshToken[]
+  chamadosSolicitados Chamado[] @relation("Solicitante")
+  chamadosAtribuidos  Chamado[] @relation("Tecnico")
+  comentarios     Comentario[]
+  notificacoes    Notificacao[]
+  logs            AuditLog[]
+  passwordResets  PasswordReset[]
+  anexos          Anexo[]
+
+  @@index([email])
+  @@index([roleId])
+  @@index([departamentoId])
+  @@map("users")
+}
+
+// ─── REFRESH TOKENS ─────────────────────────────────
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique @db.VarChar(500)
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  userAgent String?  @map("user_agent") @db.Text
+  ipAddress String?  @map("ip_address")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ─── PASSWORD RESETS ────────────────────────────────
+model PasswordReset {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_resets")
+}
+
+// ─── EQUIPAMENTOS ───────────────────────────────────
+model Equipamento {
+  id              String           @id @default(uuid())
+  patrimonio      String?          @unique
+  serial          String?          @unique
+  tipo            TipoEquipamento
+  marca           String
+  modelo          String
+  especificacoes  String?          @db.Text
+  status          StatusEquipamento @default(ATIVO)
+  dataAquisicao   DateTime?        @map("data_aquisicao")
+  garantiaAte     DateTime?        @map("garantia_ate")
+  valorAquisicao  Decimal?         @db.Decimal(10, 2) @map("valor_aquisicao")
+  observacoes     String?          @db.Text
+  foto            String?
+  deletedAt       DateTime?        @map("deleted_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  departamentoId  String?          @map("departamento_id")
+  departamento    Departamento?    @relation(fields: [departamentoId], references: [id])
+  chamados        Chamado[]
+  anexos          Anexo[]
+
+  @@index([patrimonio])
+  @@index([status])
+  @@map("equipamentos")
+}
+
+enum TipoEquipamento {
+  COMPUTADOR
+  NOTEBOOK
+  IMPRESSORA
+  SWITCH
+  ROTEADOR
+  NOBREAK
+  MONITOR
+  TECLADO
+  MOUSE
+  SERVIDOR
+  TELEFONE
+  PROJETOR
+  OUTRO
+}
+
+enum StatusEquipamento {
+  ATIVO
+  INATIVO
+  EM_MANUTENCAO
+  DESCARTADO
+  EMPRESTADO
+}
+
+// ─── CHAMADOS (OS) ──────────────────────────────────
+model Chamado {
+  id              String         @id @default(uuid())
+  numero          String         @unique
+  titulo          String
+  descricao       String         @db.Text
+  prioridade      Prioridade     @default(MEDIA)
+  status          StatusChamado  @default(ABERTO)
+  categoria       Categoria
+  solucao         String?        @db.Text
+  dataAbertura    DateTime       @default(now()) @map("data_abertura")
+  dataInicio      DateTime?      @map("data_inicio")
+  dataConclusao   DateTime?      @map("data_conclusao")
+  dataPrazo       DateTime?      @map("data_prazo")
+  tempoAtendimento Int?          @map("tempo_atendimento")
+  avaliacaoNota   Int?           @map("avaliacao_nota")
+  avaliacaoComentario String?    @db.Text @map("avaliacao_comentario")
+  deletedAt       DateTime?      @map("deleted_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  solicitanteId   String         @map("solicitante_id")
+  tecnicoId       String?        @map("tecnico_id")
+  departamentoId  String?        @map("departamento_id")
+  equipamentoId   String?        @map("equipamento_id")
+
+  solicitante     User           @relation("Solicitante", fields: [solicitanteId], references: [id])
+  tecnico         User?          @relation("Tecnico", fields: [tecnicoId], references: [id])
+  departamento    Departamento?  @relation(fields: [departamentoId], references: [id])
+  equipamento     Equipamento?   @relation(fields: [equipamentoId], references: [id])
+
+  comentarios     Comentario[]
+  anexos          Anexo[]
+  historico       HistoricoChamado[]
+  notificacoes    Notificacao[]
+
+  @@index([numero])
+  @@index([status])
+  @@index([prioridade])
+  @@index([solicitanteId])
+  @@index([tecnicoId])
+  @@index([departamentoId])
+  @@map("chamados")
+}
+
+enum Prioridade {
+  BAIXA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum StatusChamado {
+  ABERTO
+  EM_ANDAMENTO
+  AGUARDANDO_PECA
+  AGUARDANDO_USUARIO
+  FINALIZADO
+  CANCELADO
+}
+
+enum Categoria {
+  HARDWARE
+  SOFTWARE
+  REDE
+  IMPRESSORA
+  EMAIL
+  ACESSO_SISTEMA
+  INSTALACAO
+  MANUTENCAO_PREVENTIVA
+  SEGURANCA
+  OUTRO
+}
+
+// ─── COMENTÁRIOS ────────────────────────────────────
+model Comentario {
+  id        String   @id @default(uuid())
+  mensagem  String   @db.Text
+  interno   Boolean  @default(false)
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  chamadoId String @map("chamado_id")
+  autorId   String @map("autor_id")
+
+  chamado Chamado @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+  autor   User    @relation(fields: [autorId], references: [id])
+  anexos  Anexo[]
+
+  @@index([chamadoId])
+  @@map("comentarios")
+}
+
+// ─── HISTÓRICO CHAMADO ──────────────────────────────
+model HistoricoChamado {
+  id          String   @id @default(uuid())
+  acao        String
+  descricao   String   @db.Text
+  campoAlterado String? @map("campo_alterado")
+  valorAnterior String? @db.Text @map("valor_anterior")
+  valorNovo   String?  @db.Text @map("valor_novo")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  chamadoId   String   @map("chamado_id")
+  usuarioId   String?  @map("usuario_id")
+
+  chamado     Chamado  @relation(fields: [chamadoId], references: [id], onDelete: Cascade)
+
+  @@index([chamadoId])
+  @@map("historico_chamados")
+}
+
+// ─── ANEXOS ─────────────────────────────────────────
+model Anexo {
+  id           String   @id @default(uuid())
+  nomeOriginal String   @map("nome_original")
+  nomeArquivo  String   @map("nome_arquivo")
+  mimeType     String   @map("mime_type")
+  tamanho      Int
+  caminho      String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  chamadoId    String?  @map("chamado_id")
+  comentarioId String?  @map("comentario_id")
+  equipamentoId String? @map("equipamento_id")
+  usuarioId    String?  @map("usuario_id")
+
+  chamado      Chamado?      @relation(fields: [chamadoId], references: [id], onDelete: SetNull)
+  comentario   Comentario?   @relation(fields: [comentarioId], references: [id], onDelete: SetNull)
+  equipamento  Equipamento?  @relation(fields: [equipamentoId], references: [id], onDelete: SetNull)
+  usuario      User?         @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@map("anexos")
+}
+
+// ─── NOTIFICAÇÕES ───────────────────────────────────
+model Notificacao {
+  id        String   @id @default(uuid())
+  titulo    String
+  mensagem  String   @db.Text
+  tipo      TipoNotificacao @default(INFO)
+  lida      Boolean  @default(false)
+  lidaEm   DateTime? @map("lida_em")
+  link      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  userId    String   @map("user_id")
+  chamadoId String?  @map("chamado_id")
+
+  usuario   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chamado   Chamado? @relation(fields: [chamadoId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([lida])
+  @@map("notificacoes")
+}
+
+enum TipoNotificacao {
+  INFO
+  SUCESSO
+  AVISO
+  URGENTE
+  SISTEMA
+}
+
+// ─── AUDIT LOGS ─────────────────────────────────────
+model AuditLog {
+  id         String   @id @default(uuid())
+  acao       String
+  modulo     String
+  entidadeId String?  @map("entidade_id")
+  detalhes   String?  @db.Text
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  userId     String?  @map("user_id")
+  usuario    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([modulo])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
