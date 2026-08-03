@@ -4,16 +4,17 @@ import { useNavigate, Navigate } from "@tanstack/react-router";
 import { Lock, Mail, Loader2, Monitor } from "lucide-react";
 
 export const Login = () => {
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Se já estiver logado, redireciona para a home
+  // Se já estiver logado, redireciona conforme o perfil
   if (isAuthenticated) {
-    return <Navigate to="/" />;
+    const defaultRoute = user?.role?.slug === "usuario" ? "/chamados" : "/dashboard";
+    return <Navigate to={defaultRoute} />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -23,10 +24,11 @@ export const Login = () => {
     setIsLoading(true);
     try {
       await login({ email, senha });
-      // Redireciona para o dashboard após o login com sucesso
-      navigate({ to: "/" });
+      const storedUserStr = localStorage.getItem("@OS-TI:user");
+      const storedUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      const defaultRoute = storedUser?.role?.slug === "usuario" ? "/chamados" : "/dashboard";
+      navigate({ to: defaultRoute });
     } catch (error) {
-      // O erro já é tratado e exibido via toast no AuthContext
       console.error(error);
     } finally {
       setIsLoading(false);
@@ -109,15 +111,26 @@ export const Login = () => {
               </button>
             </div>
             
-            <div className="mt-6 text-center text-sm">
-              <span className="text-slate-600">Servidor da Prefeitura?</span>{" "}
-              <button
-                type="button"
-                onClick={() => navigate({ to: "/cadastro" })}
-                className="font-medium text-blue-600 hover:text-blue-500 transition-colors"
-              >
-                Criar minha conta
-              </button>
+            <div className="pt-4 border-t border-slate-100 flex flex-col gap-3 text-center text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500 text-xs">Primeiro acesso ao sistema?</span>
+                <button
+                  type="button"
+                  onClick={() => navigate({ to: "/cadastro" })}
+                  className="font-semibold text-blue-600 hover:text-blue-700 hover:underline transition-colors text-sm flex items-center gap-1"
+                >
+                  Primeiro Acesso / Criar Conta &rarr;
+                </button>
+              </div>
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={() => navigate({ to: "/forgot-password" })}
+                  className="text-xs text-slate-500 hover:text-slate-700 hover:underline transition-colors"
+                >
+                  Esqueceu sua senha?
+                </button>
+              </div>
             </div>
           </form>
         </div>

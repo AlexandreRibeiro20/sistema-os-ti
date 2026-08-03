@@ -29,10 +29,12 @@ export function AppSidebar() {
   const collapsed = state === "collapsed";
   const path = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (url: string) => path === url || path.startsWith(url + "/");
-  const { canViewRelatorios, canViewTecnicos, isAdmin, isGestor } = usePermission();
+  const { canViewDashboard, canViewRelatorios, canViewTecnicos, isAdmin, isGestor } = usePermission();
 
   const main = [
-    { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
+    ...(canViewDashboard()
+      ? [{ title: "Dashboard" as const, url: "/dashboard" as const, icon: LayoutDashboard }]
+      : []),
     { title: "Chamados", url: "/chamados", icon: Ticket },
     { title: "Kanban", url: "/kanban", icon: Kanban },
     { title: "Equipamentos", url: "/equipamentos", icon: MonitorSmartphone },

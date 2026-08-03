@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
 
 function LoginPage() {
   const navigate = useNavigate();
-  const { login, isAuthenticated } = useAuth();
+  const { login, isAuthenticated, user } = useAuth();
 
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,7 +40,8 @@ function LoginPage() {
   }
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" />;
+    const defaultRoute = user?.role?.slug === "usuario" ? "/chamados" : "/dashboard";
+    return <Navigate to={defaultRoute} />;
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -50,7 +51,10 @@ function LoginPage() {
     setLoading(true);
     try {
       await login({ email, senha });
-      navigate({ to: "/dashboard" });
+      const storedUserStr = localStorage.getItem("@OS-TI:user");
+      const storedUser = storedUserStr ? JSON.parse(storedUserStr) : null;
+      const defaultRoute = storedUser?.role?.slug === "usuario" ? "/chamados" : "/dashboard";
+      navigate({ to: defaultRoute });
     } catch (error) {
       // O erro já é mostrado via toast pelo AuthContext
       console.error("Erro no login", error);
@@ -155,7 +159,20 @@ function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-xs text-muted-foreground">
+          <div className="mt-6 pt-4 border-t border-border/50 flex flex-col gap-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">Primeiro acesso ao sistema?</span>
+              <button
+                type="button"
+                onClick={() => navigate({ to: "/cadastro" })}
+                className="font-semibold text-primary hover:underline transition-colors"
+              >
+                Primeiro Acesso / Criar Conta &rarr;
+              </button>
+            </div>
+          </div>
+
+          <p className="mt-4 text-center text-xs text-muted-foreground">
             Demonstração —{" "}
             <span className="text-muted-foreground">admin@prefeitura.gov.br / Admin@123</span> ·{" "}
             <button

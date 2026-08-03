@@ -16,6 +16,7 @@ import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { StatusUsuario } from '@prisma/client';
+import { isValidCPF, sanitizeCPF } from '../common/utils/cpf.validator';
 
 @Injectable()
 export class AuthService {
@@ -277,6 +278,36 @@ export class AuthService {
     return user;
   }
 
+  async checkCpf(cpfRaw: string) {
+    const cleanCpf = sanitizeCPF(cpfRaw);
+    if (!cleanCpf || !isValidCPF(cleanCpf)) {
+      return {
+        valid: false,
+        exists: false,
+        message: 'CPF em formato ou com dígitos verificadores inválidos.',
+      };
+    }
+
+    const existingUser = await this.prisma.user.findFirst({
+      where: { cpf: cleanCpf },
+      select: { id: true, email: true, status: true },
+    });
+
+    if (existingUser) {
+      return {
+        valid: true,
+        exists: true,
+        message: 'Este CPF já possui cadastro no sistema. Se você já tem uma conta, faça login ou recupere sua senha.',
+      };
+    }
+
+    return {
+      valid: true,
+      exists: false,
+      message: 'CPF válido e liberado para primeiro acesso.',
+    };
+  }
+
   async register(registerDto: RegisterDto, req: any) {
     const { 
       nome, cpf, email, telefone, departamentoId, cargo, matricula, senha, confirmarSenha, aceiteLgpd 
@@ -286,9 +317,14 @@ export class AuthService {
       throw new BadRequestException('As senhas não conferem');
     }
 
-    // Verificar domínios permitidos
-    const allowedDomainsStr = this.configService.get<string>('ALLOWED_EMAIL_DOMAINS') || '@prefeitura.gov.br,@ti.prefeitura.gov.br';
-    if (allowedDomainsStr) {
+    const cleanCpf = sanitizeCPF(cpf);
+    if (!isValidCPF(cleanCpf)) {
+      throw new BadRequestException('O CPF informado é inválido.');
+    }
+
+    // Verificar domínios permitidos (se configurado)
+    const allowedDomainsStr = this.configService.get<string>('ALLOWED_EMAIL_DOMAINS');
+    if (allowedDomainsStr && allowedDomainsStr.trim() !== '*') {
       const allowedDomains = allowedDomainsStr.split(',').map(d => d.trim().toLowerCase());
       const domain = email.substring(email.lastIndexOf('@')).toLowerCase();
       if (!allowedDomains.includes(domain)) {
@@ -297,13 +333,14 @@ export class AuthService {
     }
 
     // Verificar se CPF já existe
-    const existingCpf = await this.prisma.user.findUnique({ where: { cpf } });
+    const existingCpf = await this.prisma.user.findFirst({ where: { cpf: cleanCpf } });
     if (existingCpf) {
       throw new BadRequestException('Já existe uma conta cadastrada para este CPF.');
     }
 
     // Verificar se E-mail já existe
-    const existingEmail = await this.prisma.user.findUnique({ where: { email } });
+    const cleanEmail = email.toLowerCase().trim();
+    const existingEmail = await this.prisma.user.findUnique({ where: { email: cleanEmail } });
     if (existingEmail) {
       throw new BadRequestException('Já existe uma conta cadastrada para este E-mail.');
     }
@@ -324,8 +361,8 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: {
         nome,
-        cpf,
-        email: email.toLowerCase().trim(),
+        cpf: cleanCpf,
+        email: cleanEmail,
         senha: hashedPassword,
         telefone,
         departamentoId,

@@ -18,6 +18,8 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { Permissions } from '../common/decorators/permissions.decorator';
 
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+
 @ApiTags('equipamentos')
 @ApiBearerAuth('JWT-Auth')
 @Controller('equipamentos')
@@ -34,14 +36,14 @@ export class EquipamentosController {
 
   @Get()
   @ApiOperation({ summary: 'Listar equipamentos com filtros' })
-  findAll(@Query() filters: any) {
-    return this.service.findAll(filters);
+  findAll(@Query() filters: any, @CurrentUser('sub') userId: string) {
+    return this.service.findAll(filters, userId);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Buscar equipamento por ID' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.findOne(id);
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('sub') userId: string) {
+    return this.service.findOne(id, userId);
   }
 
   @Patch(':id')

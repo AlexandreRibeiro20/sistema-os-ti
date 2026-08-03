@@ -59,6 +59,12 @@ export interface RegisterData {
   aceiteLgpd: boolean;
 }
 
+export interface CheckCpfResponse {
+  valid: boolean;
+  exists: boolean;
+  message: string;
+}
+
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>("/auth/login", credentials);
@@ -95,6 +101,12 @@ export const authService = {
     confirmarSenha: string;
   }): Promise<{ message: string }> {
     const response = await api.post("/auth/reset-password", data);
+    return response.data?.data ?? response.data;
+  },
+
+  async checkCpf(cpf: string): Promise<CheckCpfResponse> {
+    const cleanCpf = cpf.replace(/\D/g, "");
+    const response = await api.get(`/auth/check-cpf/${cleanCpf}`);
     return response.data?.data ?? response.data;
   },
 };

@@ -7,13 +7,15 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { Ticket, User, Wrench, Building2, Monitor, CalendarClock, FileText } from "lucide-react";
+import { Ticket, User, Wrench, Building2, Monitor, CalendarClock, FileText, Printer } from "lucide-react";
 import type { Chamado } from "@/types";
 import { PriorityBadge, StatusBadge } from "./Badges";
 import { AnexoTimeline } from "@/components/anexos/AnexoTimeline";
 import { FileUpload } from "@/components/upload/FileUpload";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UploadedFile } from "@/services/uploads.service";
+import { Button } from "@/components/ui/button";
+import { generateFichaOSPDF } from "@/utils/pdfGenerator";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -78,24 +80,35 @@ export const ChamadoDetailModal: React.FC<ChamadoDetailModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-start gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10 shrink-0">
-              <Ticket className="h-5 w-5 text-primary" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3 flex-1 min-w-0">
+              <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-primary/10 shrink-0">
+                <Ticket className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <DialogTitle className="text-base font-bold leading-tight">
+                  OS #{chamado.numero} — {chamado.titulo}
+                </DialogTitle>
+                <DialogDescription className="flex flex-wrap items-center gap-2 mt-1.5">
+                  <StatusBadge value={chamado.status} />
+                  <PriorityBadge value={chamado.prioridade} />
+                  {chamado.categoria && (
+                    <Badge variant="outline" className="text-xs">
+                      {chamado.categoria.replace(/_/g, " ")}
+                    </Badge>
+                  )}
+                </DialogDescription>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <DialogTitle className="text-base font-bold leading-tight">
-                OS #{chamado.numero} — {chamado.titulo}
-              </DialogTitle>
-              <DialogDescription className="flex flex-wrap items-center gap-2 mt-1.5">
-                <StatusBadge value={chamado.status} />
-                <PriorityBadge value={chamado.prioridade} />
-                {chamado.categoria && (
-                  <Badge variant="outline" className="text-xs">
-                    {chamado.categoria.replace(/_/g, " ")}
-                  </Badge>
-                )}
-              </DialogDescription>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 text-xs mr-6 shrink-0"
+              onClick={() => generateFichaOSPDF(chamado)}
+            >
+              <Printer className="h-3.5 w-3.5 text-primary" />
+              Imprimir OS (PDF)
+            </Button>
           </div>
         </DialogHeader>
 

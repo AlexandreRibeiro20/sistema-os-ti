@@ -15,6 +15,11 @@ export class CreateUserDto {
   @IsNotEmpty({ message: 'Nome é obrigatório' })
   nome: string;
 
+  @ApiPropertyOptional({ example: '12345678901', description: 'CPF do usuário' })
+  @IsOptional()
+  @IsString()
+  cpf?: string;
+
   @ApiProperty({ example: 'joao.silva@prefeitura.gov.br', description: 'E-mail institucional' })
   @IsEmail({}, { message: 'E-mail inválido' })
   @IsNotEmpty({ message: 'E-mail é obrigatório' })

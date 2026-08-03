@@ -18,6 +18,8 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { Permissions } from '../common/decorators/permissions.decorator';
 
+import { Public } from '../common/decorators/public.decorator';
+
 @ApiTags('departamentos')
 @ApiBearerAuth('JWT-Auth')
 @Controller('departamentos')
@@ -32,6 +34,7 @@ export class DepartamentosController {
     return this.service.create(dto);
   }
 
+  @Public()
   @Get()
   @ApiOperation({ summary: 'Listar departamentos' })
   findAll(@Query() pagination: PaginationDto) {

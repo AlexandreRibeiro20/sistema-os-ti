@@ -25,7 +25,7 @@ export function usePermission() {
   const canManageUsers = () => isAdmin() || hasPermission("users:manage");
   const canManageEquipamentos = () => isAdmin() || hasPermission("equipamentos:manage");
   const canViewRelatorios = () => isAdmin() || hasPermission("relatorios:read");
-  const canViewDashboard = () => isAdmin() || hasPermission("dashboard:read");
+  const canViewDashboard = () => !isUsuario() && (isAdmin() || isGestor() || isTecnico() || hasPermission("dashboard:read"));
   const canAssignChamados = () => isAdmin() || hasPermission("chamados:assign");
   const canDeleteChamados = () => isAdmin() || hasPermission("chamados:delete");
   const canCloseChamados = () => isAdmin() || hasPermission("chamados:close");

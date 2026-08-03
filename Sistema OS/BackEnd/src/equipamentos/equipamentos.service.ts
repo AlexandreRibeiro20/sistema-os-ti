@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ConflictException } from '@nestjs/common';
+import { Injectable, NotFoundException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateEquipamentoDto } from './dto/create-equipamento.dto';
 import { PaginationDto, paginate } from '../common/dto/pagination.dto';
@@ -65,6 +65,7 @@ export class EquipamentosService {
 
   async findAll(
     filters: PaginationDto & { tipo?: string; status?: string; departamentoId?: string },
+    userId?: string,
   ) {
     const page = Number(filters.page) || 1;
     const limit = Number(filters.limit) || 15;
@@ -78,11 +79,23 @@ export class EquipamentosService {
     } = filters;
     const skip = (page - 1) * limit;
 
+    let targetDepartamentoId = departamentoId;
+
+    if (userId) {
+      const currentUser = await this.prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      if (currentUser?.role?.slug === 'usuario' && currentUser.departamentoId) {
+        targetDepartamentoId = currentUser.departamentoId;
+      }
+    }
+
     const where: any = {
       deletedAt: null,
       ...(tipo && { tipo }),
       ...(status && { status }),
-      ...(departamentoId && { departamentoId }),
+      ...(targetDepartamentoId && { departamentoId: targetDepartamentoId }),
       ...(search && {
         OR: [
           { patrimonio: { contains: search } },
@@ -110,7 +123,7 @@ export class EquipamentosService {
     return paginate(equipamentos, total, page, limit);
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, userId?: string) {
     const eq = await this.prisma.equipamento.findFirst({
       where: { id, deletedAt: null },
       include: {
@@ -123,7 +136,20 @@ export class EquipamentosService {
         _count: { select: { chamados: true } },
       },
     });
-    if (!eq) throw new NotFoundException('Equipamento nao encontrado');
+    if (!eq) throw new NotFoundException('Equipamento não encontrado');
+
+    if (userId) {
+      const currentUser = await this.prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: true },
+      });
+      if (currentUser?.role?.slug === 'usuario' && currentUser.departamentoId) {
+        if (eq.departamentoId !== currentUser.departamentoId) {
+          throw new ForbiddenException('Você só possui permissão para visualizar equipamentos pertencentes ao seu setor/departamento.');
+        }
+      }
+    }
+
     return eq;
   }
 

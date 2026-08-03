@@ -19,10 +19,12 @@ import { Plus, Search, RefreshCw, Computer, Network, Printer, Monitor } from "lu
 import { useDebounce } from "@/hooks/use-debounce";
 import { toast } from "sonner";
 import { usePermission } from "../hooks/usePermission";
+import { useAuth } from "../hooks/useAuth";
 
 export const EquipamentosPage = () => {
   const queryClient = useQueryClient();
-  const { canManageEquipamentos } = usePermission();
+  const { user } = useAuth();
+  const { canManageEquipamentos, isUsuario } = usePermission();
   const canEditEq = canManageEquipamentos();
 
   // States
@@ -158,7 +160,11 @@ export const EquipamentosPage = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold tracking-tight">Equipamentos</h1>
-          <p className="text-sm text-muted-foreground">Gestão e inventário do parque tecnológico</p>
+          <p className="text-sm text-muted-foreground">
+            {isUsuario()
+              ? `Inventário patrimonial do setor: ${user?.departamento?.nome || "Sua secretaria"}`
+              : "Gestão e inventário do parque tecnológico municipal"}
+          </p>
         </div>
 
         <div className="flex gap-2">

@@ -15,8 +15,11 @@ import {
   Clock,
   Star,
   Ticket,
+  Printer,
 } from "lucide-react";
 import { usePermission } from "../hooks/usePermission";
+import { useAuth } from "../hooks/useAuth";
+import { generateRelatorioPDF } from "@/utils/pdfGenerator";
 
 function ForbiddenPage() {
   return (
@@ -206,64 +209,81 @@ function Relatorios() {
     return horas > 0 ? `${horas}h ${minutos}m` : `${minutos}m`;
   }, [slaData]);
 
-  // Ação de Exportar — CSV real via Blob, PDF/Excel notificam como "em breve"
-  const handleExport = async (format: "pdf" | "excel" | "csv") => {
-    if (format === "pdf" || format === "excel") {
-      toast.info(`Exportação em ${format.toUpperCase()} será disponibilizada em breve.`);
-      return;
-    }
+  const { user } = useAuth();
 
-    // CSV: baixa arquivo real
+  // Ação de Exportar — PDF, Excel e CSV completos
+  const handleExport = async (format: "pdf" | "excel" | "csv") => {
     try {
       const data = await relatoriosService.getListaChamadosDetalhada({});
       const rows: any[] = Array.isArray(data) ? data : [];
+
+      if (format === "pdf") {
+        toast.loading("Gerando relatório gerencial em PDF...", { id: "export-pdf" });
+        generateRelatorioPDF({
+          resumo,
+          priorityData,
+          deptData,
+          slaFormatted: formattedSla,
+          chamadosList: rows,
+          usuarioNome: user?.nome,
+        });
+        toast.success("PDF gerado e baixado com sucesso!", { id: "export-pdf" });
+        return;
+      }
 
       if (rows.length === 0) {
         toast.warning("Nenhum chamado encontrado para exportar.");
         return;
       }
 
-      // Monta cabeçalho e linhas CSV
-      const headers = [
-        "Número",
-        "Título",
-        "Status",
-        "Prioridade",
-        "Solicitante",
-        "Técnico",
-        "Departamento",
-        "Data Abertura",
-      ];
-      const csvRows = [
-        headers.join(";"),
-        ...rows.map((c: any) =>
-          [
-            c.numero ?? "",
-            `"${(c.titulo ?? "").replace(/"/g, '""')}"`,
-            c.status ?? "",
-            c.prioridade ?? "",
-            c.solicitante?.nome ?? "",
-            c.tecnico?.nome ?? "",
-            c.departamento?.nome ?? "",
-            c.dataAbertura ? new Date(c.dataAbertura).toLocaleDateString("pt-BR") : "",
-          ].join(";"),
-        ),
-      ];
+      if (format === "excel" || format === "csv") {
+        const headers = [
+          "Número",
+          "Título",
+          "Status",
+          "Prioridade",
+          "Categoria",
+          "Solicitante",
+          "Técnico",
+          "Departamento",
+          "Data Abertura",
+          "Data Conclusão",
+        ];
+        const csvRows = [
+          headers.join(";"),
+          ...rows.map((c: any) =>
+            [
+              c.numero ?? "",
+              `"${(c.titulo ?? "").replace(/"/g, '""')}"`,
+              c.status ?? "",
+              c.prioridade ?? "",
+              c.categoria ?? "",
+              c.solicitante?.nome ?? "",
+              c.tecnico?.nome ?? "",
+              c.departamento?.nome ?? "",
+              c.dataAbertura ? new Date(c.dataAbertura).toLocaleDateString("pt-BR") : "",
+              c.dataConclusao ? new Date(c.dataConclusao).toLocaleDateString("pt-BR") : "",
+            ].join(";")
+          ),
+        ];
 
-      // BOM para Excel reconhecer UTF-8
-      const csvContent = "\uFEFF" + csvRows.join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `chamados_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+        const csvContent = "\uFEFF" + csvRows.join("\n");
+        const extension = format === "excel" ? "xls" : "csv";
+        const mimeType = format === "excel" ? "application/vnd.ms-excel;charset=utf-8;" : "text/csv;charset=utf-8;";
+        const blob = new Blob([csvContent], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `relatorio_chamados_${new Date().toISOString().slice(0, 10)}.${extension}`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
 
-      toast.success(`CSV exportado com ${rows.length} chamados!`);
-    } catch {
+        toast.success(`Relatório em ${format.toUpperCase()} exportado com ${rows.length} registros!`);
+      }
+    } catch (err) {
+      console.error(err);
       toast.error("Erro ao exportar dados.");
     }
   };
@@ -288,17 +308,17 @@ function Relatorios() {
             Atualizar
           </Button>
           <Button variant="outline" size="sm" onClick={() => handleExport("pdf")}>
-            <FileText className="mr-2 h-4 w-4" /> PDF
+            <FileText className="mr-2 h-4 w-4 text-red-500" /> Exportar PDF
           </Button>
           <Button variant="outline" size="sm" onClick={() => handleExport("excel")}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" /> Excel
+            <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-500" /> Excel
           </Button>
           <Button
             className="gradient-primary text-primary-foreground hover-lift"
             size="sm"
             onClick={() => handleExport("csv")}
           >
-            <Download className="mr-2 h-4 w-4" /> Gerar
+            <Download className="mr-2 h-4 w-4" /> CSV
           </Button>
         </div>
       </div>
