@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { APP_GUARD } from '@nestjs/core';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Global()
 @Module({
@@ -18,6 +19,7 @@ import { APP_GUARD } from '@nestjs/core';
         signOptions: { expiresIn: configService.get<string>('jwt.expiresIn') },
       }),
     }),
+    NotificationsModule,
   ],
   controllers: [AuthController],
   providers: [

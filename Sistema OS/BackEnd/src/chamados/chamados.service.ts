@@ -5,6 +5,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CreateChamadoDto } from './dto/create-chamado.dto';
 import { UpdateChamadoDto } from './dto/update-chamado.dto';
 import { FilterChamadosDto } from './dto/filter-chamados.dto';
@@ -45,7 +46,10 @@ const CHAMADO_DETAIL_INCLUDE = {
 
 @Injectable()
 export class ChamadosService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async create(dto: CreateChamadoDto, solicitanteId: string) {
     const numero = await this.gerarNumeroOS();
@@ -88,7 +92,7 @@ export class ChamadosService {
     // Histórico automático
     await this.registrarHistorico(chamado.id, null, 'CRIACAO', `Chamado #${numero} criado`);
 
-    // Criar notificação para o solicitante
+    // Notificação para o solicitante
     await this.prisma.notificacao.create({
       data: {
         userId: solicitanteId,
@@ -99,6 +103,40 @@ export class ChamadosService {
         chamadoId: chamado.id,
       },
     }).catch((err) => console.error('Erro ao criar notificação de chamado criado:', err));
+
+    // Notificar técnicos, gestores e administradores sobre o novo chamado
+    try {
+      const staff = await this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          id: { not: solicitanteId },
+          role: { slug: { in: ['administrador', 'tecnico', 'gestor'] } },
+        },
+        select: { id: true },
+      });
+
+      const prioridadeLabel: Record<string, string> = {
+        CRITICA: '🔴 CRÍTICA',
+        ALTA: '🟠 Alta',
+        MEDIA: '🟡 Média',
+        BAIXA: '🟢 Baixa',
+      };
+
+      await Promise.all(
+        staff.map((s) =>
+          this.notificationsService.create({
+            userId: s.id,
+            titulo: `📋 Novo Chamado Aberto — ${prioridadeLabel[chamado.prioridade] || chamado.prioridade}`,
+            mensagem: `#${numero}: "${chamado.titulo}" — ${(chamado as any).departamento?.nome || 'Sem setor'}.`,
+            tipo: 'INFO',
+            link: `/chamados?id=${chamado.id}`,
+            chamadoId: chamado.id,
+          }),
+        ),
+      );
+    } catch (err) {
+      console.error('Erro ao notificar equipe sobre novo chamado:', err);
+    }
 
     return chamado;
   }

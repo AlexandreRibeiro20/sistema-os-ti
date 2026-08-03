@@ -8,6 +8,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { LoginDto } from './dto/login.dto';
@@ -26,6 +27,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private configService: ConfigService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async login(loginDto: LoginDto, req: any) {
@@ -390,6 +392,36 @@ export class AuthService {
     });
 
     this.logger.log(`Novo cadastro: ${user.email} | IP: ${req?.ip}`);
+
+    // Notificar todos os administradores e técnicos sobre o novo cadastro
+    try {
+      const staff = await this.prisma.user.findMany({
+        where: {
+          isActive: true,
+          status: StatusUsuario.ATIVO,
+          role: { slug: { in: ['administrador', 'tecnico', 'gestor'] } },
+        },
+        select: { id: true },
+      });
+
+      const departamentoNome = user.departamentoId
+        ? (await this.prisma.departamento.findUnique({ where: { id: user.departamentoId }, select: { nome: true } }))?.nome
+        : null;
+
+      await Promise.all(
+        staff.map((s) =>
+          this.notificationsService.create({
+            userId: s.id,
+            titulo: '🔔 Novo Servidor Aguardando Aprovação',
+            mensagem: `${nome} (${departamentoNome || 'Sem secretaria'}) solicitou acesso ao sistema. Analise e aprove ou rejeite o cadastro.`,
+            tipo: 'AVISO',
+            link: '/configuracoes',
+          }),
+        ),
+      );
+    } catch (err) {
+      this.logger.error('Erro ao notificar equipe sobre novo cadastro', err);
+    }
 
     return {
       message: 'Sua conta foi criada com sucesso e aguarda aprovação da equipe de TI.',
