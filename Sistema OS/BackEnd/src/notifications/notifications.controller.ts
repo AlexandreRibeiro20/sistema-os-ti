@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, Query, UseGuards, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Get, Patch, Delete, Param, Query, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
@@ -37,5 +37,17 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Marcar todas notificações como lidas' })
   marcarTodasLidas(@CurrentUser('sub') userId: string) {
     return this.service.marcarTodasLidas(userId);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Excluir uma notificação' })
+  deletar(@Param('id', ParseUUIDPipe) id: string, @CurrentUser('sub') userId: string) {
+    return this.service.deletar(id, userId);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Limpar todas as notificações' })
+  deletarTodas(@CurrentUser('sub') userId: string) {
+    return this.service.deletarTodas(userId);
   }
 }

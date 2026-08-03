@@ -44,6 +44,11 @@ export function AppSidebar() {
       : []),
   ];
   const config = [{ title: "Configurações", url: "/configuracoes", icon: Settings }];
+  const admin = isAdmin()
+    ? [
+        { title: "Aprovação de Usuários", url: "/aprovacao-usuarios", icon: Users },
+      ]
+    : [];
 
   return (
     <Sidebar collapsible="icon" className="border-r">
@@ -95,6 +100,25 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        {admin.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administração</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {admin.map((item) => (
+                  <SidebarMenuItem key={item.url}>
+                    <SidebarMenuButton asChild isActive={isActive(item.url)} tooltip={item.title}>
+                      <Link to={item.url} className="flex items-center gap-2">
+                        <item.icon className="h-4 w-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border">
         {!collapsed && (

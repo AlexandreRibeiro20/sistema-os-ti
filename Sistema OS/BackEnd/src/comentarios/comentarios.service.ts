@@ -38,6 +38,37 @@ export class ComentariosService {
       },
     });
 
+    // Enviar notificações
+    if (!dto.interno) {
+      // Se quem comentou não é o solicitante, notifica o solicitante
+      if (autorId !== chamado.solicitanteId) {
+        await this.prisma.notificacao.create({
+          data: {
+            userId: chamado.solicitanteId,
+            titulo: 'Novo Comentário',
+            mensagem: `Um novo comentário foi adicionado ao seu chamado #${chamado.numero}.`,
+            tipo: 'INFO',
+            link: `/chamados?id=${chamado.id}`,
+            chamadoId: chamado.id,
+          },
+        }).catch((err) => console.error('Erro ao notificar solicitante sobre comentário:', err));
+      }
+
+      // Se quem comentou é o solicitante e tem técnico designado, notifica o técnico
+      if (autorId === chamado.solicitanteId && chamado.tecnicoId) {
+        await this.prisma.notificacao.create({
+          data: {
+            userId: chamado.tecnicoId,
+            titulo: 'Novo Comentário do Usuário',
+            mensagem: `O solicitante adicionou um comentário ao chamado #${chamado.numero}.`,
+            tipo: 'INFO',
+            link: `/chamados?id=${chamado.id}`,
+            chamadoId: chamado.id,
+          },
+        }).catch((err) => console.error('Erro ao notificar técnico sobre comentário:', err));
+      }
+    }
+
     return comentario;
   }
 

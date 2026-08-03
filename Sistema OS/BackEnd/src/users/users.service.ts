@@ -13,16 +13,22 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FilterUsersDto } from './dto/filter-users.dto';
 import { paginate } from '../common/dto/pagination.dto';
+import { StatusUsuario } from '@prisma/client';
 
 const USER_SELECT = {
   id: true,
   nome: true,
+  cpf: true,
   email: true,
   telefone: true,
   cargo: true,
   matricula: true,
   avatar: true,
   isActive: true,
+  status: true,
+  aprovadoPor: { select: { id: true, nome: true } },
+  dataAprovacao: true,
+  motivoBloqueio: true,
   emailVerified: true,
   lastLoginAt: true,
   createdAt: true,
@@ -278,5 +284,118 @@ export class UsersService {
       },
       orderBy: { nome: 'asc' },
     });
+  }
+
+  async findPendentes() {
+    return this.prisma.user.findMany({
+      where: { status: StatusUsuario.PENDENTE_APROVACAO, deletedAt: null },
+      select: USER_SELECT,
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async aprovar(id: string, adminId: string, req: any) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { 
+        status: StatusUsuario.ATIVO, 
+        isActive: true,
+        aprovadoPorId: adminId, 
+        dataAprovacao: new Date() 
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        acao: 'APROVAR_USUARIO',
+        modulo: 'users',
+        userId: adminId,
+        entidadeId: user.id,
+        ipAddress: req?.ip,
+        userAgent: req?.get('user-agent'),
+        detalhes: `Usuário ${user.email} aprovado`,
+      },
+    });
+
+    return { message: 'Usuário aprovado com sucesso' };
+  }
+
+  async rejeitar(id: string, adminId: string, motivo: string, req: any) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { 
+        status: StatusUsuario.INATIVO,
+        motivoBloqueio: motivo,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        acao: 'REJEITAR_USUARIO',
+        modulo: 'users',
+        userId: adminId,
+        entidadeId: user.id,
+        ipAddress: req?.ip,
+        userAgent: req?.get('user-agent'),
+        detalhes: `Usuário ${user.email} rejeitado. Motivo: ${motivo}`,
+      },
+    });
+
+    return { message: 'Usuário rejeitado com sucesso' };
+  }
+
+  async bloquear(id: string, adminId: string, motivo: string, req: any) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { 
+        status: StatusUsuario.BLOQUEADO,
+        isActive: false,
+        motivoBloqueio: motivo,
+      },
+    });
+
+    await this.prisma.refreshToken.updateMany({
+      where: { userId: id },
+      data: { isRevoked: true },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        acao: 'BLOQUEAR_USUARIO',
+        modulo: 'users',
+        userId: adminId,
+        entidadeId: user.id,
+        ipAddress: req?.ip,
+        userAgent: req?.get('user-agent'),
+        detalhes: `Usuário ${user.email} bloqueado. Motivo: ${motivo}`,
+      },
+    });
+
+    return { message: 'Usuário bloqueado com sucesso' };
+  }
+
+  async desbloquear(id: string, adminId: string, req: any) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: { 
+        status: StatusUsuario.ATIVO,
+        isActive: true,
+        motivoBloqueio: null,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        acao: 'DESBLOQUEAR_USUARIO',
+        modulo: 'users',
+        userId: adminId,
+        entidadeId: user.id,
+        ipAddress: req?.ip,
+        userAgent: req?.get('user-agent'),
+        detalhes: `Usuário ${user.email} desbloqueado`,
+      },
+    });
+
+    return { message: 'Usuário desbloqueado com sucesso' };
   }
 }

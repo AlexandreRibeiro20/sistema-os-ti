@@ -23,6 +23,8 @@ export interface User {
   matricula?: string | null;
   telefone?: string | null;
   avatar?: string | null;
+  cpf?: string | null;
+  status?: "ATIVO" | "PENDENTE_APROVACAO" | "BLOQUEADO" | "INATIVO";
   role: UserRole;
   permissions: string[];
   departamento?: UserDepartamento | null;
@@ -43,10 +45,29 @@ export interface LoginCredentials {
   senha: string;
 }
 
+export interface RegisterData {
+  nome: string;
+  cpf: string;
+  email: string;
+  telefone?: string;
+  departamentoId: string;
+  cargo?: string;
+  matricula?: string;
+  senha: string;
+  confirmarSenha: string;
+  aceiteVeracidade: boolean;
+  aceiteLgpd: boolean;
+}
+
 export const authService = {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     const response = await api.post<AuthResponse>("/auth/login", credentials);
     return response.data;
+  },
+
+  async register(data: RegisterData): Promise<{ message: string }> {
+    const response = await api.post("/auth/register", data);
+    return response.data?.data ?? response.data;
   },
 
   async logout(refreshToken?: string): Promise<void> {

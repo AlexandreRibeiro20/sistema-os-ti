@@ -1,7 +1,9 @@
 import { Controller, Post, Get, Body, Req, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -18,6 +20,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { limit: 5, ttl: 60000 }, medium: { limit: 10, ttl: 600000 } })
   @ApiOperation({
     summary: 'Autenticar usuário',
     description: 'Realiza login e retorna tokens JWT',
@@ -26,6 +29,20 @@ export class AuthController {
   @ApiResponse({ status: 401, description: 'Credenciais inválidas' })
   async login(@Body() loginDto: LoginDto, @Req() req: any) {
     return this.authService.login(loginDto, req);
+  }
+
+  @Public()
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  @Throttle({ short: { limit: 3, ttl: 60000 }, medium: { limit: 5, ttl: 3600000 } })
+  @ApiOperation({
+    summary: 'Auto cadastro de usuário',
+    description: 'Cria uma nova conta de usuário com status PENDENTE_APROVACAO',
+  })
+  @ApiResponse({ status: 201, description: 'Conta criada com sucesso e aguardando aprovação' })
+  @ApiResponse({ status: 400, description: 'Dados inválidos ou duplicados' })
+  async register(@Body() registerDto: RegisterDto, @Req() req: any) {
+    return this.authService.register(registerDto, req);
   }
 
   @Public()
@@ -68,6 +85,7 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ short: { limit: 3, ttl: 60000 }, medium: { limit: 5, ttl: 3600000 } })
   @ApiOperation({
     summary: 'Solicitar redefinição de senha',
     description: 'Envia e-mail com link para redefinição de senha',

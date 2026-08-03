@@ -15,6 +15,7 @@ import {
   HttpCode,
   HttpStatus,
   ForbiddenException,
+  Req,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -74,6 +75,16 @@ export class UsersController {
     return this.usersService.findTecnicos();
   }
 
+  @Get('pendentes')
+  @Permissions('users:manage')
+  @ApiOperation({
+    summary: 'Listar usuários pendentes',
+    description: 'Lista usuários com status PENDENTE_APROVACAO',
+  })
+  async findPendentes() {
+    return this.usersService.findPendentes();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Buscar usuário por ID' })
   @ApiResponse({ status: 200, description: 'Dados do usuário' })
@@ -111,6 +122,52 @@ export class UsersController {
     @CurrentUser('sub') requesterId: string,
   ) {
     return this.usersService.toggleActive(id, requesterId);
+  }
+
+  @Patch(':id/aprovar')
+  @Permissions('users:manage')
+  @ApiOperation({ summary: 'Aprovar cadastro de usuário' })
+  async aprovar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') requesterId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.aprovar(id, requesterId, req);
+  }
+
+  @Patch(':id/rejeitar')
+  @Permissions('users:manage')
+  @ApiOperation({ summary: 'Rejeitar cadastro de usuário' })
+  async rejeitar(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('motivo') motivo: string,
+    @CurrentUser('sub') requesterId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.rejeitar(id, requesterId, motivo, req);
+  }
+
+  @Patch(':id/bloquear')
+  @Permissions('users:manage')
+  @ApiOperation({ summary: 'Bloquear usuário' })
+  async bloquear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body('motivo') motivo: string,
+    @CurrentUser('sub') requesterId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.bloquear(id, requesterId, motivo, req);
+  }
+
+  @Patch(':id/desbloquear')
+  @Permissions('users:manage')
+  @ApiOperation({ summary: 'Desbloquear usuário' })
+  async desbloquear(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser('sub') requesterId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.desbloquear(id, requesterId, req);
   }
 
   @Patch(':id/change-password')

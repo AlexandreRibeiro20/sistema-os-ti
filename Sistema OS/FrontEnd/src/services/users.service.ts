@@ -101,4 +101,29 @@ export const usersService = {
     const response = await api.get("/departamentos");
     return extract<any[]>(response);
   },
+
+  async getPendentes(): Promise<User[]> {
+    const response = await api.get("/users/pendentes");
+    return extract<User[]>(response);
+  },
+
+  async aprovar(id: string): Promise<any> {
+    const response = await api.patch(`/users/${id}/aprovar`);
+    return extract<any>(response);
+  },
+
+  async rejeitar(id: string, motivo: string): Promise<any> {
+    const response = await api.patch(`/users/${id}/rejeitar`, { motivo });
+    return extract<any>(response);
+  },
+
+  async bloquear(id: string, motivo: string): Promise<any> {
+    const response = await api.patch(`/users/${id}/bloquear`, { motivo });
+    return extract<any>(response);
+  },
+
+  async desbloquear(id: string): Promise<any> {
+    const response = await api.patch(`/users/${id}/desbloquear`);
+    return extract<any>(response);
+  },
 };

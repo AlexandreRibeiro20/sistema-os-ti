@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as CadastroRouteImport } from './routes/cadastro'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppTecnicosRouteImport } from './routes/_app.tecnicos'
@@ -20,6 +21,7 @@ import { Route as AppEquipamentosRouteImport } from './routes/_app.equipamentos'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppConfiguracoesRouteImport } from './routes/_app.configuracoes'
 import { Route as AppChamadosRouteImport } from './routes/_app.chamados'
+import { Route as AppAprovacaoUsuariosRouteImport } from './routes/_app.aprovacao-usuarios'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
@@ -29,6 +31,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CadastroRoute = CadastroRouteImport.update({
+  id: '/cadastro',
+  path: '/cadastro',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppRoute = AppRouteImport.update({
@@ -75,11 +82,18 @@ const AppChamadosRoute = AppChamadosRouteImport.update({
   path: '/chamados',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAprovacaoUsuariosRoute = AppAprovacaoUsuariosRouteImport.update({
+  id: '/aprovacao-usuarios',
+  path: '/aprovacao-usuarios',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/cadastro': typeof CadastroRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/aprovacao-usuarios': typeof AppAprovacaoUsuariosRoute
   '/chamados': typeof AppChamadosRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -90,8 +104,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cadastro': typeof CadastroRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/aprovacao-usuarios': typeof AppAprovacaoUsuariosRoute
   '/chamados': typeof AppChamadosRoute
   '/configuracoes': typeof AppConfiguracoesRoute
   '/dashboard': typeof AppDashboardRoute
@@ -104,8 +120,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/cadastro': typeof CadastroRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/_app/aprovacao-usuarios': typeof AppAprovacaoUsuariosRoute
   '/_app/chamados': typeof AppChamadosRoute
   '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/dashboard': typeof AppDashboardRoute
@@ -118,8 +136,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/cadastro'
     | '/forgot-password'
     | '/reset-password'
+    | '/aprovacao-usuarios'
     | '/chamados'
     | '/configuracoes'
     | '/dashboard'
@@ -130,8 +150,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cadastro'
     | '/forgot-password'
     | '/reset-password'
+    | '/aprovacao-usuarios'
     | '/chamados'
     | '/configuracoes'
     | '/dashboard'
@@ -143,8 +165,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_app'
+    | '/cadastro'
     | '/forgot-password'
     | '/reset-password'
+    | '/_app/aprovacao-usuarios'
     | '/_app/chamados'
     | '/_app/configuracoes'
     | '/_app/dashboard'
@@ -157,6 +181,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  CadastroRoute: typeof CadastroRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
 }
@@ -175,6 +200,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cadastro': {
+      id: '/cadastro'
+      path: '/cadastro'
+      fullPath: '/cadastro'
+      preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app': {
@@ -240,10 +272,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppChamadosRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/aprovacao-usuarios': {
+      id: '/_app/aprovacao-usuarios'
+      path: '/aprovacao-usuarios'
+      fullPath: '/aprovacao-usuarios'
+      preLoaderRoute: typeof AppAprovacaoUsuariosRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppAprovacaoUsuariosRoute: typeof AppAprovacaoUsuariosRoute
   AppChamadosRoute: typeof AppChamadosRoute
   AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -254,6 +294,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAprovacaoUsuariosRoute: AppAprovacaoUsuariosRoute,
   AppChamadosRoute: AppChamadosRoute,
   AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppDashboardRoute: AppDashboardRoute,
@@ -268,6 +309,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  CadastroRoute: CadastroRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   ResetPasswordRoute: ResetPasswordRoute,
 }

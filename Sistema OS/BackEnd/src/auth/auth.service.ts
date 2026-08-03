@@ -11,9 +11,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { StatusUsuario } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -47,6 +49,18 @@ export class AuthService {
 
     if (!user.isActive) {
       throw new UnauthorizedException('Usuário inativo. Entre em contato com o administrador.');
+    }
+
+    if (user.status === StatusUsuario.PENDENTE_APROVACAO) {
+      throw new UnauthorizedException('Aguardando aprovação do administrador.');
+    }
+
+    if (user.status === StatusUsuario.BLOQUEADO) {
+      throw new UnauthorizedException('Conta bloqueada.');
+    }
+
+    if (user.status === StatusUsuario.INATIVO) {
+      throw new UnauthorizedException('Conta inativa.');
     }
 
     const senhaValida = await bcrypt.compare(senha, user.senha);
@@ -261,6 +275,88 @@ export class AuthService {
 
     if (!user) throw new NotFoundException('Usuário não encontrado');
     return user;
+  }
+
+  async register(registerDto: RegisterDto, req: any) {
+    const { 
+      nome, cpf, email, telefone, departamentoId, cargo, matricula, senha, confirmarSenha, aceiteLgpd 
+    } = registerDto;
+
+    if (senha !== confirmarSenha) {
+      throw new BadRequestException('As senhas não conferem');
+    }
+
+    // Verificar domínios permitidos
+    const allowedDomainsStr = this.configService.get<string>('ALLOWED_EMAIL_DOMAINS') || '@prefeitura.gov.br,@ti.prefeitura.gov.br';
+    if (allowedDomainsStr) {
+      const allowedDomains = allowedDomainsStr.split(',').map(d => d.trim().toLowerCase());
+      const domain = email.substring(email.lastIndexOf('@')).toLowerCase();
+      if (!allowedDomains.includes(domain)) {
+        throw new BadRequestException(`O e-mail deve pertencer a um dos domínios permitidos: ${allowedDomains.join(', ')}`);
+      }
+    }
+
+    // Verificar se CPF já existe
+    const existingCpf = await this.prisma.user.findUnique({ where: { cpf } });
+    if (existingCpf) {
+      throw new BadRequestException('Já existe uma conta cadastrada para este CPF.');
+    }
+
+    // Verificar se E-mail já existe
+    const existingEmail = await this.prisma.user.findUnique({ where: { email } });
+    if (existingEmail) {
+      throw new BadRequestException('Já existe uma conta cadastrada para este E-mail.');
+    }
+
+    // Hash da senha
+    const hashedPassword = await bcrypt.hash(
+      senha,
+      this.configService.get<number>('app.bcryptRounds', 10),
+    );
+
+    // Buscar a Role 'usuario'
+    const role = await this.prisma.role.findUnique({ where: { slug: 'usuario' } });
+    if (!role) {
+      throw new NotFoundException('Role padrão "usuario" não encontrada no sistema.');
+    }
+
+    // Criar o usuário
+    const user = await this.prisma.user.create({
+      data: {
+        nome,
+        cpf,
+        email: email.toLowerCase().trim(),
+        senha: hashedPassword,
+        telefone,
+        departamentoId,
+        cargo,
+        matricula,
+        roleId: role.id,
+        status: StatusUsuario.PENDENTE_APROVACAO,
+        aceiteLgpd,
+        dataAceiteLgpd: aceiteLgpd ? new Date() : null,
+        ipAceiteLgpd: aceiteLgpd ? req?.ip : null,
+        versaoTermoLgpd: aceiteLgpd ? '1.0' : null,
+      },
+    });
+
+    // Registrar log
+    await this.prisma.auditLog.create({
+      data: {
+        acao: 'CADASTRO',
+        modulo: 'auth',
+        userId: user.id,
+        ipAddress: req?.ip,
+        userAgent: req?.get('user-agent'),
+        detalhes: 'Novo cadastro realizado (Aguardando Aprovação)',
+      },
+    });
+
+    this.logger.log(`Novo cadastro: ${user.email} | IP: ${req?.ip}`);
+
+    return {
+      message: 'Sua conta foi criada com sucesso e aguarda aprovação da equipe de TI.',
+    };
   }
 
   // ─── MÉTODOS PRIVADOS ──────────────────────────────────────────

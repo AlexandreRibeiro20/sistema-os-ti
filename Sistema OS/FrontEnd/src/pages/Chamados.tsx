@@ -77,6 +77,28 @@ export const ChamadosPage = () => {
   const [deletingChamado, setDeletingChamado] = useState<Chamado | null>(null);
   const [viewingChamado, setViewingChamado] = useState<Chamado | null>(null);
 
+  // Abrir detalhes do chamado automaticamente se houver id na URL (vindo de uma notificação)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const chamadoId = params.get("id") || params.get("chamadoId");
+    if (chamadoId) {
+      // Limpa os parâmetros da URL para evitar reaberturas acidentais ao recarregar
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, "", newUrl);
+
+      // Buscar detalhes do chamado e abrir o modal
+      chamadosService
+        .getById(chamadoId)
+        .then((data) => {
+          setViewingChamado(data);
+        })
+        .catch((err) => {
+          console.error("Erro ao carregar chamado pela URL de notificação:", err);
+          toast.error("Não foi possível carregar os detalhes do chamado.");
+        });
+    }
+  }, []);
+
   // Debounce da busca para não disparar request a cada tecla
   const debouncedSearch = useDebounce(searchInput, 400);
 

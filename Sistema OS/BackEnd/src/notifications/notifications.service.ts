@@ -65,4 +65,22 @@ export class NotificationsService {
     });
     return { count };
   }
+
+  async deletar(id: string, userId: string) {
+    // Garante que a notificação existe e pertence ao usuário
+    await this.prisma.notificacao.findFirstOrThrow({
+      where: { id, userId },
+    });
+
+    return this.prisma.notificacao.delete({
+      where: { id },
+    });
+  }
+
+  async deletarTodas(userId: string) {
+    const { count } = await this.prisma.notificacao.deleteMany({
+      where: { userId },
+    });
+    return { message: `${count} notificações excluídas com sucesso` };
+  }
 }

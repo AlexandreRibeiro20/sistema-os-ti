@@ -89,3 +89,31 @@ export interface Atividade {
   usuario: string;
   data: string;
 }
+
+export type TipoNotificacao = "INFO" | "SUCESSO" | "AVISO" | "URGENTE" | "SISTEMA";
+
+export interface Notificacao {
+  id: string;
+  titulo: string;
+  mensagem: string;
+  tipo: TipoNotificacao;
+  lida: boolean;
+  lidaEm?: string;
+  link?: string;
+  createdAt: string;
+  userId: string;
+  chamadoId?: string;
+  chamado?: {
+    id: string;
+    numero: string;
+    titulo: string;
+  };
+}
+
+export interface PaginatedNotificacoes {
+  notificacoes: Notificacao[];
+  total: number;
+  naoLidas: number;
+  page: number;
+  limit: number;
+}

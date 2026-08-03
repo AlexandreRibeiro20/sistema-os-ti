@@ -108,6 +108,17 @@ export const Login = () => {
                 )}
               </button>
             </div>
+            
+            <div className="mt-6 text-center text-sm">
+              <span className="text-slate-600">Servidor da Prefeitura?</span>{" "}
+              <button
+                type="button"
+                onClick={() => navigate({ to: "/cadastro" })}
+                className="font-medium text-blue-600 hover:text-blue-500 transition-colors"
+              >
+                Criar minha conta
+              </button>
+            </div>
           </form>
         </div>
       </div>

@@ -88,6 +88,18 @@ export class ChamadosService {
     // Histórico automático
     await this.registrarHistorico(chamado.id, null, 'CRIACAO', `Chamado #${numero} criado`);
 
+    // Criar notificação para o solicitante
+    await this.prisma.notificacao.create({
+      data: {
+        userId: solicitanteId,
+        titulo: 'Chamado Criado',
+        mensagem: `Seu chamado #${numero} (${chamado.titulo}) foi aberto com sucesso.`,
+        tipo: 'SUCESSO',
+        link: `/chamados?id=${chamado.id}`,
+        chamadoId: chamado.id,
+      },
+    }).catch((err) => console.error('Erro ao criar notificação de chamado criado:', err));
+
     return chamado;
   }
 
@@ -284,6 +296,47 @@ export class ChamadosService {
 
       return chamadoUpdated;
     });
+
+    // Enviar notificações correspondentes
+    if (dto.status && dto.status !== chamado.status) {
+      await this.prisma.notificacao.create({
+        data: {
+          userId: chamado.solicitanteId,
+          titulo: 'Atualização de Status',
+          mensagem: `O status do chamado #${chamado.numero} foi alterado para ${dto.status}.`,
+          tipo: 'INFO',
+          link: `/chamados?id=${chamado.id}`,
+          chamadoId: chamado.id,
+        },
+      }).catch((err) => console.error('Erro ao enviar notificação de status:', err));
+    }
+
+    if (dto.tecnicoId && dto.tecnicoId !== chamado.tecnicoId) {
+      const tecnico = await this.prisma.user.findUnique({ where: { id: dto.tecnicoId } });
+      if (tecnico) {
+        await this.prisma.notificacao.create({
+          data: {
+            userId: chamado.solicitanteId,
+            titulo: 'Técnico Atribuído',
+            mensagem: `O técnico ${tecnico.nome} foi atribuído ao seu chamado #${chamado.numero}.`,
+            tipo: 'INFO',
+            link: `/chamados?id=${chamado.id}`,
+            chamadoId: chamado.id,
+          },
+        }).catch((err) => console.error('Erro ao notificar solicitante sobre técnico:', err));
+
+        await this.prisma.notificacao.create({
+          data: {
+            userId: dto.tecnicoId,
+            titulo: 'Novo Chamado Designado',
+            mensagem: `Você foi designado para o chamado #${chamado.numero}.`,
+            tipo: 'AVISO',
+            link: `/chamados?id=${chamado.id}`,
+            chamadoId: chamado.id,
+          },
+        }).catch((err) => console.error('Erro ao notificar técnico:', err));
+      }
+    }
 
     return updated;
   }
